@@ -1,0 +1,10 @@
+node_modules
+.next
+tests
+test-results
+playwright-report
+playwright.config.ts
+.env*
+Dockerfile
+next-env.d.ts
+*.tsbuildinfo

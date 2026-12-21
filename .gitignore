@@ -1,6 +1,6 @@
 # secrets
 .env
-.env.local
+.env.*
 !.env.example
 
 # python

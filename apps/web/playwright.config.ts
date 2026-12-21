@@ -1,10 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 import { FAKE_MICROPHONE } from "./tests/fake-microphone";
 
-const WEB = "http://localhost:3100";
+// Set E2E_BASE_URL to test a deployment that already runs in mock mode, such as the Docker one.
+const DEPLOYED = process.env.E2E_BASE_URL;
+const WEB = DEPLOYED ?? "http://localhost:3100";
 const API = "http://localhost:8100";
 
-/** Runs the real API in mock mode, on its own ports and the test database. */
+/** By default, runs the real API in mock mode on its own ports and the test database. */
 export default defineConfig({
   testDir: "tests",
   globalSetup: "./tests/fake-microphone.ts",
@@ -30,7 +32,7 @@ export default defineConfig({
       },
     },
   ],
-  webServer: [
+  webServer: DEPLOYED ? undefined : [
     {
       command:
         ".venv/bin/alembic -x url=postgresql+psycopg://localhost:5432/samvadah_test upgrade head && " +
