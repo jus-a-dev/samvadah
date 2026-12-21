@@ -66,7 +66,8 @@ class VoiceTurn:
             pcm = pcm[:-1]
         self.pcm.extend(pcm)
         assert self._stream is not None
-        if not self._stream.detects_speech and self._is_loud(pcm):
+        # Also used once live transcription is lost, or a long pause would never end the answer.
+        if (self._stream_failed or not self._stream.detects_speech) and self._is_loud(pcm):
             self._heard_voice()
         if not self._stream_failed:
             try:

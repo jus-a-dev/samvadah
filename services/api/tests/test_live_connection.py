@@ -16,6 +16,7 @@ from sqlalchemy import select
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed
 
+from app.db import repository as repo
 from app.db.models import CandidateResponse, InterviewSession, Transcript
 from app.providers.errors import ProviderError
 from app.providers.stt.base import BYTES_PER_SECOND, BufferedStream, TranscriptResult
@@ -205,6 +206,28 @@ async def test_lost_transcription_is_recovered_from_the_recording(api: Api) -> N
     assert backup.received == len(audio)
 
 
+async def test_silence_still_ends_the_answer_after_live_transcription_drops(make_api: ApiFactory) -> None:
+    api = await make_api(answer_silence_seconds=0.5, answer_countdown_seconds=1)
+
+    class SilentBreakingStt(BreakingStt):
+        """Reports speech itself but breaks before reporting any."""
+
+        async def open_stream(self, keyterms: Any) -> Any:
+            stream = await super().open_stream(keyterms)
+            stream.detects_speech = True
+            return stream
+
+    use_stt(api, SilentBreakingStt(), BackupStt())
+    interview = await api.begin()
+    async with browser(api, interview["id"]) as page:
+        await page.open_question(0)
+        await page.send("listen_start", turn_index=0)
+        await page.wait_for("listening_started")
+        await page.speak(tone(1), delay=0.01)
+        await page.speak(tone(2, volume=60), delay=0.05)
+        assert (await page.wait_for("transcription_completed", timeout=5))["text"].startswith("Recovered")
+
+
 async def test_volume_detection_finishes_answers_without_live_transcription(make_api: ApiFactory) -> None:
     api = await make_api(answer_silence_seconds=0.5, answer_countdown_seconds=1)
     use_stt(api, BackupStt())
@@ -307,6 +330,28 @@ async def test_skip_and_end_from_the_browser(api: Api) -> None:
         await page.send("end")
         await page.wait_for("interview_completed")
         await page.wait_for("report_ready")
+
+
+async def test_failed_step_is_reported_and_can_be_retried(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A database or programming error, unlike a provider outage, stops the step."""
+    interview = await api.begin()
+    working = repo.save_question
+
+    async def broken(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("secret internal detail")
+
+    async with browser(api, interview["id"]) as page:
+        await page.open_question(0)
+        monkeypatch.setattr(repo, "save_question", broken)
+        await page.send("submit", turn_index=0, text=STRONG, source="text")
+        assert "secret" not in (await page.wait_for("error", code="step_failed"))["message"]
+        failed = (await page.wait_for("state"))["interview"]
+        assert failed["error"] and failed["open_turn"] is None
+        monkeypatch.setattr(repo, "save_question", working)
+        await page.send("retry")
+        recovered = await page.open_question(1)
+        assert recovered["error"] is None
+        assert recovered["turns"][0]["answer"] == STRONG
 
 
 async def test_bad_messages_are_reported_without_disconnecting(api: Api) -> None:

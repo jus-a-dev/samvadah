@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 import sys
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -71,7 +72,9 @@ async def parse_resume(filename: str, data: bytes, settings: Settings) -> Parsed
         raise ResumeError(ERRORS.get(code, ERRORS["unreadable"]))
     text = _clean(str(result["text"]))
     if len(text) < MIN_TEXT_CHARACTERS:
-        raise ResumeError("No text was found. Scanned resumes are not supported; upload a text-based PDF.")
+        raise ResumeError(
+            "Too little text was found. Scanned resumes are not supported; upload a text-based PDF."
+        )
     return ParsedResume(
         filename=_safe_name(filename),
         sha256=hashlib.sha256(data).hexdigest(),
@@ -81,6 +84,8 @@ async def parse_resume(filename: str, data: bytes, settings: Settings) -> Parsed
 
 
 def _clean(text: str) -> str:
+    # PDFs often store "fl" and "fi" as single characters, which would hide words like "Airflow".
+    text = unicodedata.normalize("NFKC", text)
     # Postgres rejects NUL; other control characters are extraction noise.
     text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", text).encode("utf-8", "ignore").decode()
     return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+", " ", text)).strip()

@@ -153,6 +153,7 @@ class InterviewRunner:
 
     async def _run(self, session_id: uuid.UUID, graph_input: Any) -> None:
         try:
+            await self._clear_error(session_id)
             await self._graph.ainvoke(graph_input, self._config(session_id))
         except Exception as error:
             message = public_message(error)
@@ -169,6 +170,14 @@ class InterviewRunner:
         finally:
             # Listeners react after this coroutine has released the session lock.
             self._events.publish(session_id, SETTLED)
+
+    async def _clear_error(self, session_id: uuid.UUID) -> None:
+        """An earlier failure no longer applies once the step is tried again."""
+        async with self._sessions() as db:
+            session = await repo.get_session(db, session_id, lock=True)
+            if session is not None and session.error is not None:
+                session.error = None
+                await db.commit()
 
     async def _waiting_for(self, session_id: uuid.UUID) -> str | None:
         snapshot = await self._graph.aget_state(self._config(session_id))

@@ -26,6 +26,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+from app.schemas.llm import DIMENSIONS
 from app.schemas.report import AnswerReport, InterviewReportData, TopicReport
 
 FONT_DIR = Path(__file__).parent / "fonts"
@@ -33,7 +34,10 @@ INK = colors.HexColor("#1B2540")
 MUTED = colors.HexColor("#5A647A")
 LINE = colors.HexColor("#D5DAE3")
 ACCENT = colors.HexColor("#3B4CB0")
-WIDTH = A4[0] - 40 * mm
+MARGIN = 20 * mm
+# ReportLab insets text by this much inside the margins; tables have to match it.
+FRAME_PADDING = 6
+WIDTH = A4[0] - 2 * (MARGIN + FRAME_PADDING)
 
 pdfmetrics.registerFont(TTFont("Body", FONT_DIR / "DejaVuSans.ttf"))
 pdfmetrics.registerFont(TTFont("Body-Bold", FONT_DIR / "DejaVuSans-Bold.ttf"))
@@ -51,8 +55,8 @@ def _style(name: str, size: float, **options: object) -> ParagraphStyle:
 
 
 TITLE = _style("title", 19, fontName="Body-Bold", spaceAfter=2)
-HEADING = _style("heading", 12.5, fontName="Body-Bold", spaceBefore=15, spaceAfter=6)
-SUBHEADING = _style("subheading", 10, fontName="Body-Bold", spaceBefore=9, spaceAfter=3)
+HEADING = _style("heading", 12.5, fontName="Body-Bold", spaceBefore=15, spaceAfter=6, keepWithNext=1)
+SUBHEADING = _style("subheading", 10, fontName="Body-Bold", spaceBefore=9, spaceAfter=3, keepWithNext=1)
 BODY = _style("body", 8.8, spaceAfter=4)
 SMALL = _style("small", 7.6, textColor=MUTED, spaceAfter=3)
 SCORE = _style("score", 24, fontName="Body-Bold", textColor=ACCENT)
@@ -116,8 +120,8 @@ def render_pdf(report: InterviewReportData) -> bytes:
     document = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        leftMargin=20 * mm,
-        rightMargin=20 * mm,
+        leftMargin=MARGIN,
+        rightMargin=MARGIN,
         topMargin=18 * mm,
         bottomMargin=18 * mm,
         title=f"Interview report - {report.candidate_name}",
@@ -128,8 +132,8 @@ def render_pdf(report: InterviewReportData) -> bytes:
         canvas.saveState()  # type: ignore[attr-defined]
         canvas.setFont("Body", 7)  # type: ignore[attr-defined]
         canvas.setFillColor(MUTED)  # type: ignore[attr-defined]
-        canvas.drawString(20 * mm, 10 * mm, "Indicative AI assessment, not a hiring decision")  # type: ignore[attr-defined]
-        canvas.drawRightString(A4[0] - 20 * mm, 10 * mm, f"Page {doc.page}")  # type: ignore[attr-defined]
+        canvas.drawString(MARGIN + FRAME_PADDING, 10 * mm, "Indicative AI assessment, not a hiring decision")  # type: ignore[attr-defined]
+        canvas.drawRightString(A4[0] - MARGIN - FRAME_PADDING, 10 * mm, f"Page {doc.page}")  # type: ignore[attr-defined]
         canvas.restoreState()  # type: ignore[attr-defined]
 
     document.build(story, onFirstPage=footer, onLaterPages=footer)
@@ -223,8 +227,9 @@ def _answer(answer: AnswerReport) -> list[Flowable]:
     if answer.summary:
         story.append(_p(f"Evaluation: {answer.summary}"))
     rows: list[list[Flowable]] = []
-    for key, value in answer.dimensions.items():
-        if value.score is None:
+    for key in DIMENSIONS:
+        value = answer.dimensions.get(key)
+        if value is None or value.score is None:
             continue
         detail = [_p(value.explanation)]
         if value.evidence:

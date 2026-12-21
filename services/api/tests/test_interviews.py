@@ -19,6 +19,7 @@ from app.db.models import AnswerEvaluation, InterviewQuestion, InterviewSession,
 from app.providers.errors import ProviderError, QuotaExceededError
 from app.providers.llm.base import LLMRequest
 from app.providers.llm.mock import MockLLM
+from app.services.resume import _clean
 
 from .conftest import STRONG, WEAK, Api, ApiFactory
 
@@ -275,7 +276,7 @@ async def test_restart_during_a_step_continues_without_duplicates(make_api: ApiF
         (b"MZ\x90\x00 not a pdf", "Only PDF files"),
         (b"%PDF-1.7 but then nonsense", "could not be read"),
         (make_pdf(RESUME_LINES, password="secret"), "password-protected"),
-        (make_pdf([]), "No text was found"),
+        (make_pdf([]), "Too little text was found"),
         (make_pdf(RESUME_LINES, pages=13), "more than 12 pages"),
         (b"%PDF-" + b"0" * (5 * 1024 * 1024), "larger than 5 MB"),
     ],
@@ -285,6 +286,10 @@ async def test_unusable_resumes_are_explained(api: Api, data: bytes, message: st
     response = await upload(api, data)
     assert response.status_code == 422
     assert message in response.json()["detail"]
+
+
+def test_ligatures_in_resume_text_are_expanded() -> None:
+    assert _clean("Air\ufb02ow and pro\ufb01ling\x00") == "Airflow and profiling"
 
 
 async def test_resume_filename_is_sanitised(api: Api) -> None:
@@ -423,6 +428,11 @@ async def test_pdf_shows_candidate_markup_as_text(api: Api) -> None:
     assert name in content
     assert "<font size=99>x</font> ≥ 5 → ok" in content
     assert "not hiring decisions" in content
+    # Postgres does not keep key order, so the renderer has to.
+    positions = [
+        content.index(label) for label in ("Correctness", "Conceptual depth", "Practical application")
+    ]
+    assert positions == sorted(positions)
 
 
 async def test_unreliable_transcripts_do_not_change_scores(api: Api) -> None:
