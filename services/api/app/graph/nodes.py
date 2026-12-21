@@ -350,31 +350,17 @@ class InterviewNodes:
         return {"turns": [*state["turns"][:-1], turn]}
 
     async def _evaluate(self, state: InterviewState, turn: Turn) -> Turn:
-        profile = state["profile"]
         stage = next(s for s in state["plan"]["stages"] if s["name"] == turn["topic"])
-        request = LLMRequest(
-            role="evaluator",
-            system=self._d.prompts.render(
-                "evaluator",
-                interview_type=_type_label(state),
-                target_role=profile["target_role"],
-                experience_level=EXPERIENCE_LABELS[ExperienceLevel(profile["experience_level"])],
-            ),
-            user="\n\n".join(
-                [
-                    f"Topic: {turn['topic']}\nDifficulty: {turn['difficulty']} of 5\n"
-                    f"Question: {turn['question']}",
-                    "Signs of a strong answer: " + "; ".join(stage["evaluation_criteria"]),
-                    "Relevant knowledge: " + "; ".join(stage["knowledge_areas"]),
-                    "The transcript may contain recognition errors."
-                    if turn["needs_review"]
-                    else "The transcript is reliable.",
-                    untrusted("answer", turn["answer"]),
-                ]
-            ),
-            max_output_tokens=2_000,
-            temperature=0.1,
-            context={"answer": turn["answer"]},
+        request = evaluation_request(
+            self._d.prompts,
+            interview_type=_type_label(state),
+            target_role=state["profile"]["target_role"],
+            experience_level=state["profile"]["experience_level"],
+            stage=stage,
+            question=turn["question"],
+            difficulty=turn["difficulty"],
+            answer=turn["answer"],
+            needs_review=turn["needs_review"],
         )
         result, model = await self._d.llm.structured(request, AnswerEvaluationResult, session_id=_id(state))
         dimensions = clean_evaluation(result, turn["answer"])
@@ -556,3 +542,40 @@ def _conversation(turns: list[Turn]) -> str:
         answer = "(skipped)" if turn["skipped"] else turn["answer"][:ANSWER_CHARACTERS]
         parts.append(f"Interviewer ({turn['topic']}): {turn['question']}\n{untrusted('answer', answer)}")
     return "\n".join(parts)
+
+
+def evaluation_request(
+    prompts: PromptLibrary,
+    *,
+    interview_type: str,
+    target_role: str,
+    experience_level: str,
+    stage: dict[str, Any],
+    question: str,
+    difficulty: int,
+    answer: str,
+    needs_review: bool,
+) -> LLMRequest:
+    return LLMRequest(
+        role="evaluator",
+        system=prompts.render(
+            "evaluator",
+            interview_type=interview_type,
+            target_role=target_role,
+            experience_level=EXPERIENCE_LABELS[ExperienceLevel(experience_level)],
+        ),
+        user="\n\n".join(
+            [
+                f"Topic: {stage['name']}\nDifficulty: {difficulty} of 5\nQuestion: {question}",
+                "Signs of a strong answer: " + "; ".join(stage["evaluation_criteria"]),
+                "Relevant knowledge: " + "; ".join(stage["knowledge_areas"]),
+                "The transcript may contain recognition errors."
+                if needs_review
+                else "The transcript is reliable.",
+                untrusted("answer", answer),
+            ]
+        ),
+        max_output_tokens=2_000,
+        temperature=0.1,
+        context={"answer": answer},
+    )

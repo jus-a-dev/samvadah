@@ -1,0 +1,6 @@
+.venv
+.*_cache
+**/__pycache__
+tests
+.env*
+Dockerfile

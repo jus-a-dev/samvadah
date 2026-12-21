@@ -1,0 +1,13 @@
+# One address for the site and the API. With a domain name, Caddy also obtains HTTPS certificates.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+	request_body {
+		max_size 8MB
+	}
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
