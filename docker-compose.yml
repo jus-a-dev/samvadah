@@ -14,7 +14,8 @@ services:
     environment:
       POSTGRES_DB: samvadah
       POSTGRES_USER: samvadah
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run "make .env" first, or set POSTGRES_PASSWORD in .env}
+      # Created in .env by `make .env`. Compose refuses to start without it.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
     volumes: ["database:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U samvadah"]
