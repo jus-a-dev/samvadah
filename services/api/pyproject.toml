@@ -1,0 +1,59 @@
+[project]
+name = "samvadah-api"
+version = "0.1.0"
+description = "Voice interview backend: FastAPI, LangGraph and hosted speech and language APIs"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.20",
+    "fastapi>=0.168",
+    "httpx>=0.29",
+    "itsdangerous>=2.2",
+    "langgraph>=1.3.5",
+    "langgraph-checkpoint-postgres>=3.3",
+    "openai>=2.0",
+    "psycopg[binary,pool]>=3.3",
+    "pydantic>=2.14",
+    "pydantic-settings>=2.16",
+    "pypdf>=7.4",
+    "python-multipart>=0.0.20",
+    "reportlab>=5.1",
+    "sqlalchemy[asyncio]>=2.1",
+    "uvicorn[standard]>=0.38",
+    "websockets>=15",
+]
+
+[dependency-groups]
+dev = ["mypy>=1.18", "pytest>=9.2", "pytest-asyncio>=1.2", "ruff>=0.14"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+markers = ["live: calls the real hosted APIs and uses quota; run with -m live"]
+addopts = "-m 'not live'"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "SIM", "RUF"]
+ignore = ["B008", "RUF012", "SIM905"]
+per-file-ignores = { "tests/*" = ["ASYNC109"] }
+
+[tool.ruff.lint.pycodestyle]
+max-line-length = 116
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+check_untyped_defs = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["reportlab.*"]
+ignore_missing_imports = true

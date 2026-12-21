@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+/* One colour per party in the conversation. They always appear with a text label. */
+:root {
+  color-scheme: light dark;
+  --paper: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #1b2540;
+  --muted: #55607a;
+  --line: #d8dde7;
+  --field: #7d879c;
+  --interviewer: #3b4cb0;
+  --interviewer-soft: #e4e8f8;
+  --candidate: #007d60;
+  --candidate-soft: #dcf0ea;
+  --thinking: #8a5800;
+  --thinking-soft: #f7ebd3;
+  --danger: #b3261e;
+  --danger-soft: #fbe7e5;
+  --on-strong: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0f1524;
+    --surface: #171e30;
+    --ink: #e8ecf5;
+    --muted: #a3adc4;
+    --line: #2c3650;
+    --field: #6f7b96;
+    --interviewer: #7f92f2;
+    --interviewer-soft: #262f56;
+    --candidate: #2fa784;
+    --candidate-soft: #173b33;
+    --thinking: #e0a94a;
+    --thinking-soft: #3b2f17;
+    --danger: #f2897f;
+    --danger-soft: #45211f;
+    --on-strong: #0f1524;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-interviewer: var(--interviewer);
+  --color-interviewer-soft: var(--interviewer-soft);
+  --color-candidate: var(--candidate);
+  --color-candidate-soft: var(--candidate-soft);
+  --color-thinking: var(--thinking);
+  --color-thinking-soft: var(--thinking-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-on-strong: var(--on-strong);
+  --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 106.25%;
+  }
+
+  body {
+    min-height: 100dvh;
+    line-height: 1.55;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: 1.2;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  summary,
+  label:has(input) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--interviewer);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  dialog::backdrop {
+    background: rgb(10 15 28 / 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
